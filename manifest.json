@@ -1,0 +1,60 @@
+{
+  "id": "capstan-theme",
+  "name": "Capstan",
+  "type": "theme",
+  "version": "4.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "3.0.0",
+  "author": {
+    "name": "Pol Daniel Bordoy"
+  },
+  "description": "A direct-drive turntable studio rebuilt from the ground up. Abyssal cypress hardware meets a mineral celadon listening chamber across a diagonal seam: an articulated vinyl platter with tonearm, synced lyrics on the deck, a 3D queue vortex you can spin, and a machined transport dock with a rotary volume encoder. Celadon and Nocturne variants.",
+  "tags": [
+    "analog",
+    "custom-ui",
+    "cypress",
+    "celadon",
+    "dark",
+    "turntable",
+    "vinyl",
+    "split",
+    "3d",
+    "lyrics",
+    "floating-dock",
+    "accessible"
+  ],
+  "swatch": [
+    "#0d1518",
+    "#142024",
+    "#f97316",
+    "#dce4dd"
+  ],
+  "variants": [
+    {
+      "id": "celadon",
+      "name": "Celadon Chamber",
+      "swatch": [
+        "#0d1518",
+        "#dce4dd",
+        "#f97316"
+      ]
+    },
+    {
+      "id": "nocturne",
+      "name": "Nocturne Chamber",
+      "swatch": [
+        "#0d1518",
+        "#091013",
+        "#14b8a6"
+      ]
+    }
+  ],
+  "updatedAt": "2026-12-09",
+  "entry": "theme.css",
+  "script": "theme.js",
+  "previews": [
+    "previews/home.png",
+    "previews/now-playing.png",
+    "previews/store.png"
+  ]
+}
