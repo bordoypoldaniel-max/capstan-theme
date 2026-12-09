@@ -1,18 +1,10 @@
-
-
-
-
-
-
-
 function capstanTheme(LastWave, pluginId) {
   'use strict';
 
   const doc = document;
   const store = LastWave.storage(pluginId);
   const NS = 'capstan';
-
-  
+  const STUDIO_ROUTE = '/app/studio';
 
   const state = {
     side: store.get('side', 'A') === 'B' ? 'B' : 'A',
@@ -32,11 +24,10 @@ function capstanTheme(LastWave, pluginId) {
   const cleanups = [];
   let rafId = 0;
   let lastTick = 0;
-  let homeObserver = null;
+  let lastIndicatorTick = 0;
   let barObserver = null;
+  let settingsObserver = null;
   let disposed = false;
-
-  
 
   const $ = (sel, root = doc) => root.querySelector(sel);
   const $$ = (sel, root = doc) => Array.from(root.querySelectorAll(sel));
@@ -59,7 +50,7 @@ function capstanTheme(LastWave, pluginId) {
   }
 
   function niceError(err) {
-    
+
     console.warn('[capstan]', err);
   }
 
@@ -117,6 +108,7 @@ function capstanTheme(LastWave, pluginId) {
       disc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M12 3.8a8.2 8.2 0 0 1 8.2 8.2" stroke-linecap="round"/></svg>',
       vinyl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M12 3.6v3.2M12 17.2v3.2M3.6 12h3.2M17.2 12h3.2"/></svg>',
       heart: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.1 4.6 13a4.8 4.8 0 0 1 6.8-6.8l.6.6.6-.6A4.8 4.8 0 0 1 19.4 13Z"/></svg>',
+      mini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4.6" width="18" height="14.8" rx="2.6"/><rect x="12.4" y="12.4" width="7.2" height="5.6" rx="1.2" fill="currentColor" stroke="none"/></svg>',
       play: '<svg class="cst-ico-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5Z"/></svg>',
       pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.4" height="14" rx="1"/><rect x="13.6" y="5" width="3.4" height="14" rx="1"/></svg>',
       prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.2v14H6zM19 6.2v11.6L9.2 12Z"/></svg>',
@@ -136,16 +128,14 @@ function capstanTheme(LastWave, pluginId) {
 
   const I = icons();
 
-  
-
   function syncTitleBar() {
     const bar = $('[data-lw="title-bar"] .title-bar');
     if (!bar) return;
     if (!bar.querySelector('[data-cst-brand]')) {
       const brand = el('div', 'cst-brand');
       brand.setAttribute('data-cst-brand', '');
-      brand.innerHTML = `<button class="cst-brand-btn" type="button" title="Capstan · Home" aria-label="Capstan home">${I.disc}</button><span class="cst-brand-word" aria-hidden="true">Capstan</span>`;
-      brand.querySelector('button').addEventListener('click', () => LastWave.nav.navigate('/home'));
+      brand.innerHTML = `<button class="cst-brand-btn" type="button" title="Capstan · Studio" aria-label="Open the Capstan studio">${I.disc}</button><span class="cst-brand-word" aria-hidden="true">Capstan</span>`;
+      brand.querySelector('button').addEventListener('click', () => LastWave.nav.navigate(STUDIO_ROUTE));
       bar.insertBefore(brand, bar.firstElementChild);
     }
     if (!bar.querySelector('[data-cst-telemetry]')) {
@@ -175,8 +165,6 @@ function capstanTheme(LastWave, pluginId) {
           .join(' · ')
       : 'Direct drive';
   }
-
-  
 
   function buildPlatter(uid) {
     return `
@@ -270,11 +258,6 @@ function capstanTheme(LastWave, pluginId) {
           </div>
           <div class="cst-lyrics-body" data-lyrics-body></div>
         </div>
-        <div class="cst-deck-foot">
-          <span>Click lyric to seek</span>
-          <span>Drag vinyl to scratch</span>
-          <span>Alt+S polarity</span>
-        </div>
         <div class="cst-side-mark" data-side-mark>${state.side} side</div>
       </section>
 
@@ -285,7 +268,6 @@ function capstanTheme(LastWave, pluginId) {
           <div class="cst-vortex-stage" data-vortex-stage></div>
           <div class="cst-chamber-tools">
             <button type="button" class="cst-polarity" data-act="polarity" title="Chamber polarity (Alt+S)" aria-label="Toggle chamber polarity">${I.sun}</button>
-            <span class="cst-drag-hint">Scroll covers</span>
           </div>
           <div class="cst-crate-empty">
             ${I.crate}
@@ -308,7 +290,7 @@ function capstanTheme(LastWave, pluginId) {
             <div class="cst-eyebrow"><span class="cst-dot"></span><span data-kicker>On the platter</span><span data-index></span></div>
             <div class="cst-title-row">
               <h2 class="cst-track-title" data-title>Nothing on the platter</h2>
-              <button type="button" class="cst-like" data-like data-liked="false" title="Like" aria-label="Like track">${I.heart}</button>
+              <button type="button" class="cst-like" data-like data-act="like" data-liked="false" title="Like" aria-label="Like track">${I.heart}</button>
             </div>
             <p class="cst-track-meta" data-meta>Capstan is idling</p>
             <p class="cst-liner" data-liner></p>
@@ -429,7 +411,6 @@ function capstanTheme(LastWave, pluginId) {
       }
     });
 
-    
     const vinyl = $('[data-vinyl]', root);
     if (vinyl) {
       let drag = null;
@@ -482,7 +463,6 @@ function capstanTheme(LastWave, pluginId) {
       vinyl.addEventListener('pointercancel', end);
     }
 
-    
     const vortex = $('[data-vortex]', root);
     if (vortex) {
       let wheelLock = 0;
@@ -634,19 +614,37 @@ function capstanTheme(LastWave, pluginId) {
     studios.forEach((s) => s.updateAll());
   }
 
+  function applySide() {
+    const label = `Side ${state.side}`;
+    doc.documentElement.setAttribute('data-cst-side', state.side);
+    studios.forEach((s) => {
+      s.root.setAttribute('data-side', state.side);
+      $$('[data-side-mark]', s.root).forEach((mark) => {
+        mark.textContent = `${state.side} side`;
+      });
+      $$('[data-act="side"] span', s.root).forEach((node) => {
+        node.textContent = label;
+      });
+      const overline = $('[data-np-overline]', s.root);
+      if (overline) overline.textContent = `Now pressing · ${label}`;
+    });
+    $$('[data-lw="player-bar"] .cst-dock-flip span').forEach((node) => {
+      node.textContent = label;
+    });
+    updateStudioAll();
+  }
+
   function flipSide() {
     state.side = state.side === 'A' ? 'B' : 'A';
     store.set('side', state.side);
-    studios.forEach((s) => {
-      s.root.setAttribute('data-side', state.side);
-      const mark = $('[data-side-mark]', s.root);
-      if (mark) mark.textContent = `${state.side} side`;
-      const btn = $('[data-act="side"] span', s.root);
-      if (btn) btn.textContent = `Side ${state.side}`;
-      const np = $('[data-np-overline]', s.root);
-      if (np) np.textContent = `Now pressing · Side ${state.side}`;
-    });
-    updateStudioAll();
+    applySide();
+    safe(() =>
+      LastWave.ui.showToast(
+        `Side ${state.side}`,
+        state.side === 'A' ? 'First half of the pressing' : 'Flipped to the other half',
+        'info'
+      )
+    );
   }
 
   function toggleChamber() {
@@ -656,19 +654,40 @@ function capstanTheme(LastWave, pluginId) {
     studios.forEach((s) => s.root.setAttribute('data-chamber', state.chamber));
   }
 
+  function applyLikeState(root) {
+    if (!root) return false;
+    const shown = displayTrack();
+    const liked = shown ? isLiked(shown) : false;
+    $$('[data-like]', root).forEach((btn) => {
+      btn.setAttribute('data-liked', String(liked));
+      btn.setAttribute('title', liked ? 'Remove from Top Picks' : 'Like track');
+      btn.setAttribute('aria-label', liked ? 'Remove from Top Picks' : 'Like track');
+    });
+    return liked;
+  }
+
+  function syncLikeStates() {
+    studios.forEach((studio) => applyLikeState(studio.root));
+    const dock = $('[data-lw="player-bar"] .cst-dock');
+    if (dock) {
+      const like = $('[data-act="like"]', dock);
+      if (like) like.setAttribute('data-on', String(isLiked(currentTrack())));
+    }
+  }
+
   function toggleLike(studio) {
     const track = displayTrack();
     if (!track) return;
-    LastWave.library.toggleLike(track);
-    const btn = $('[data-like]', studio.root);
-    if (btn) {
-      
-      setTimeout(() => {
-        const liked = isLiked(track);
-        btn.setAttribute('data-liked', String(liked));
-        btn.setAttribute('title', liked ? 'Remove from top picks' : 'Like track');
-      }, 60);
-    }
+    safe(() => LastWave.library.toggleLike(track));
+    applyLikeState(studio.root);
+    setTimeout(() => {
+      studios.forEach((s) => applyLikeState(s.root));
+      const dock = $('[data-lw="player-bar"] .cst-dock');
+      if (dock) {
+        const like = $('[data-act="like"]', dock);
+        if (like) like.setAttribute('data-on', String(isLiked(currentTrack())));
+      }
+    }, 180);
   }
 
   function displayTrack() {
@@ -678,8 +697,6 @@ function capstanTheme(LastWave, pluginId) {
     if (index >= 0 && index < q.length) return q[index];
     return currentTrack() || q[0];
   }
-
-  
 
   function updateStudio(studio) {
     if (disposed) return;
@@ -706,7 +723,6 @@ function capstanTheme(LastWave, pluginId) {
     root.setAttribute('data-chamber', state.chamber);
     root.setAttribute('data-needle', String(Boolean(track)));
 
-    
     $$('.cst-tab', root).forEach((tab) => {
       tab.setAttribute('data-on', String(tab.getAttribute('data-tab') === state.filter));
     });
@@ -723,7 +739,6 @@ function capstanTheme(LastWave, pluginId) {
         : 'Direct drive · awaiting a record';
     }
 
-    
     if (studio.mode === 'np') {
       const img = $('[data-np-art]', root);
       if (img) {
@@ -743,7 +758,6 @@ function capstanTheme(LastWave, pluginId) {
       if (over) over.textContent = `Now pressing · Side ${state.side}`;
     }
 
-    
     const labelImg = $('[data-label-img]', root);
     const fallback = $('[data-label-fallback]', root);
     const art = track && track.artworkUrl;
@@ -759,11 +773,9 @@ function capstanTheme(LastWave, pluginId) {
       }
     }
 
-    
     const lyricTrack = $('[data-lyrics-track]', root);
     if (lyricTrack) lyricTrack.textContent = track ? `· ${track.title}` : '';
 
-    
     const kicker = $('[data-kicker]', root);
     const idxLabel = $('[data-index]', root);
     const titleEl = $('[data-title]', root);
@@ -1122,6 +1134,7 @@ function capstanTheme(LastWave, pluginId) {
           <button type="button" class="cst-icon-btn" data-act="like" title="Like">${I.heart}</button>
           <button type="button" class="cst-icon-btn" data-act="queue" title="Queue">${I.queue}</button>
           <button type="button" class="cst-icon-btn" data-act="dsp" title="DSP / equalizer">${I.eq}</button>
+          <button type="button" class="cst-icon-btn" data-act="mini" title="Mini player">${I.mini}</button>
         </div>
         <button type="button" class="cst-nav-btn" data-act="prev" title="Previous">${I.prev}</button>
         <button type="button" class="cst-nav-btn" data-act="next" title="Next">${I.next}</button>
@@ -1152,14 +1165,19 @@ function capstanTheme(LastWave, pluginId) {
         LastWave.player.seek(0);
       } else if (act === 'prev') LastWave.player.previous();
       else if (act === 'next') LastWave.player.next();
-      else if (act === 'shuffle') LastWave.player.toggleShuffle();
-      else if (act === 'repeat') LastWave.player.cycleRepeat();
-      else if (act === 'like') {
+      else if (act === 'shuffle') {
+        LastWave.player.toggleShuffle();
+        updateDock(api);
+      } else if (act === 'repeat') {
+        LastWave.player.cycleRepeat();
+        updateDock(api);
+      } else if (act === 'like') {
         const t = currentTrack();
         if (t) LastWave.library.toggleLike(t);
         setTimeout(() => updateDock(api), 60);
       } else if (act === 'queue') LastWave.window.toggleRightPanel('queue');
       else if (act === 'dsp') LastWave.window.toggleRightPanel('eq');
+      else if (act === 'mini') LastWave.window.toggleMiniPlayer();
       event.preventDefault();
     });
 
@@ -1195,7 +1213,7 @@ function capstanTheme(LastWave, pluginId) {
         }
       });
       wave.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || !currentTrack()) return;
+        if (event.button !== 0 || !currentTrack() || duration() <= 0) return;
         drag = true;
         state.draggingSeek = true;
         state.dragRatio = ratioFrom(event.clientX);
@@ -1206,8 +1224,9 @@ function capstanTheme(LastWave, pluginId) {
         if (!drag) return;
         drag = false;
         const ratio = state.dragRatio;
+        const dur = duration();
         state.draggingSeek = false;
-        if (commit) LastWave.player.seek(ratio * duration());
+        if (commit && dur > 0) LastWave.player.seek(clamp(ratio * dur, 0, dur));
         syncProgressVisual();
       };
       wave.addEventListener('pointerup', () => finish(true));
@@ -1291,6 +1310,24 @@ function capstanTheme(LastWave, pluginId) {
     knob.setAttribute('data-muted', String(volume <= 0.001));
   }
 
+  function paintTransportState(root) {
+    const shuffle = $('[data-act="shuffle"]', root);
+    const shuffleOn = Boolean(safe(() => LastWave.player.getShuffle(), false));
+    if (shuffle) {
+      shuffle.setAttribute('data-on', String(shuffleOn));
+      shuffle.setAttribute('aria-pressed', String(shuffleOn));
+      shuffle.setAttribute('title', shuffleOn ? 'Shuffle on' : 'Shuffle off');
+    }
+    const repeat = $('[data-act="repeat"]', root);
+    const mode = safe(() => LastWave.player.getRepeat(), 'off');
+    if (repeat) {
+      repeat.setAttribute('data-on', String(mode !== 'off'));
+      repeat.setAttribute('data-repeat', mode);
+      repeat.setAttribute('title', mode === 'one' ? 'Repeat one' : mode === 'all' ? 'Repeat all' : 'Repeat off');
+      repeat.setAttribute('aria-label', `Repeat: ${mode}`);
+    }
+  }
+
   function updateDock(dock) {
     if (disposed) return;
     const root = dock.root;
@@ -1308,10 +1345,7 @@ function capstanTheme(LastWave, pluginId) {
     }
     const rpm = $('[data-rpm]', root);
     if (rpm) rpm.textContent = playing ? '33⅓' : '0.0';
-    const shuffle = $('[data-act="shuffle"]', root);
-    if (shuffle) shuffle.setAttribute('data-on', String(Boolean(safe(() => LastWave.player.getShuffle(), false))));
-    const repeat = $('[data-act="repeat"]', root);
-    if (repeat) repeat.setAttribute('data-on', String(safe(() => LastWave.player.getRepeat(), 'off') !== 'off'));
+    paintTransportState(root);
     const like = $('[data-act="like"]', root);
     if (like) like.setAttribute('data-on', String(isLiked(track)));
     const bars = waveformBars(track ? track.id || track.title : 'idle', 68);
@@ -1325,68 +1359,100 @@ function capstanTheme(LastWave, pluginId) {
 
   /* ---------------------------------------------------------------- mounting -- */
 
-  function findHomePage() {
-    return $('[data-lw="home-page"]');
-  }
+  function mountStudio(host) {
+    host.classList.add('cst-studio-host');
+    let studio = null;
+    let fitObserver = null;
+    let fitFrame = 0;
+    const fitTimers = [];
 
-  function syncHome() {
-    if (disposed) return;
-    studios.forEach((s) => {
-      if (!s.root.isConnected && s.owner === 'home') studios.delete(s);
-    });
-    const home = findHomePage();
-    if (!home) return;
-    /* Below the split-screen threshold the native home is the better instrument:
-       the full-width deck alone would hide the library, and the split reads as a
-       squeezed poster. The Now Playing view keeps a deck-only layout there. */
-    if (window.innerWidth < 1000) {
-      if (home.getAttribute('data-cst-studio') === 'on') teardownHome();
-      return;
-    }
-    if (home.getAttribute('data-cst-studio') === 'on' && home.querySelector('[data-cst-studio]')) return;
-    home.setAttribute('data-cst-studio', 'on');
-    const studio = buildStudio('home');
-    home.appendChild(studio.root);
-    studio.owner = 'home';
-  }
+    /*
+     * Custom-app routes can mount before their parent stage has finished its
+     * first layout. Give the host a real height immediately, then keep it in
+     * sync with the stage instead of relying on a single early measurement.
+     */
+    const fit = () => {
+      const stage = $('[data-lw="main-stage"]');
+      const view = host.closest('[data-lw="custom-app-view"]');
+      const stageHeight = stage ? Math.round(stage.getBoundingClientRect().height) : 0;
+      const viewHeight = view ? Math.round(view.getBoundingClientRect().height) : 0;
+      const parentHeight = host.parentElement
+        ? Math.round(host.parentElement.getBoundingClientRect().height)
+        : 0;
+      const titleBar = $('[data-lw="title-bar"]');
+      const playerBar = $('[data-lw="player-bar"]');
+      const topHeight = titleBar ? titleBar.getBoundingClientRect().height : 56;
+      const bottomHeight = playerBar ? playerBar.getBoundingClientRect().height : 88;
+      const viewportHeight = Math.round(window.innerHeight - topHeight - bottomHeight);
+      const h = Math.max(240, stageHeight, viewHeight, parentHeight, viewportHeight);
 
-  function teardownHome() {
-    const home = findHomePage();
-    if (!home) return;
-    home.removeAttribute('data-cst-studio');
-    const node = home.querySelector('[data-cst-studio]');
-    if (node) node.remove();
-    studios.forEach((s) => {
-      if (s.owner === 'home') studios.delete(s);
-    });
-  }
+      host.style.setProperty('--cst-host-h', `${h}px`);
+      host.style.setProperty('position', 'relative', 'important');
+      host.style.setProperty('display', 'block', 'important');
+      host.style.setProperty('width', '100%', 'important');
+      host.style.setProperty('height', `${h}px`, 'important');
+      host.style.setProperty('min-height', `${h}px`, 'important');
+      host.style.setProperty('flex', '1 1 auto', 'important');
+      host.style.setProperty('overflow', 'hidden', 'important');
+    };
 
-  function watchHome() {
-    const stage = $('[data-lw="main-stage"]');
-    if (!stage) return;
-    let scheduled = 0;
-    homeObserver = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = requestAnimationFrame(() => {
-        scheduled = 0;
-        syncHome();
-      });
-    });
-    homeObserver.observe(stage, { childList: true, subtree: true });
-    let resizeFrame = 0;
-    const onResize = () => {
-      if (resizeFrame) return;
-      resizeFrame = requestAnimationFrame(() => {
-        resizeFrame = 0;
-        syncHome();
+    const scheduleFit = () => {
+      if (fitFrame) cancelAnimationFrame(fitFrame);
+      fitFrame = requestAnimationFrame(() => {
+        fitFrame = 0;
+        fit();
       });
     };
-    window.addEventListener('resize', onResize);
-    cleanups.push(() => {
-      window.removeEventListener('resize', onResize);
-      if (resizeFrame) cancelAnimationFrame(resizeFrame);
-    });
-    syncHome();
+
+    fit();
+    window.addEventListener('resize', scheduleFit);
+    fitTimers.push(setTimeout(scheduleFit, 80));
+    fitTimers.push(setTimeout(scheduleFit, 280));
+    fitTimers.push(setTimeout(scheduleFit, 650));
+
+    if (typeof ResizeObserver !== 'undefined') {
+      fitObserver = new ResizeObserver(scheduleFit);
+      const stage = $('[data-lw="main-stage"]');
+      const view = host.closest('[data-lw="custom-app-view"]');
+      if (stage) fitObserver.observe(stage);
+      if (view && view !== host) fitObserver.observe(view);
+      if (host.parentElement) fitObserver.observe(host.parentElement);
+    }
+
+    try {
+      studio = buildStudio('studio');
+      studio.owner = 'studio';
+      host.appendChild(studio.root);
+      updateStudio(studio);
+      scheduleFit();
+    } catch (err) {
+      console.error('[capstan] Studio failed to mount', err);
+      const msg = el('div', '');
+      msg.style.cssText = 'padding:32px;color:#dce4dd;font:13px/1.5 monospace;white-space:pre-wrap';
+      msg.textContent = 'Capstan Studio failed to load:\n' + (err && err.stack ? err.stack : err);
+      host.appendChild(msg);
+      scheduleFit();
+    }
+
+    return () => {
+      fitTimers.forEach(clearTimeout);
+      if (fitFrame) cancelAnimationFrame(fitFrame);
+      if (fitObserver) fitObserver.disconnect();
+      window.removeEventListener('resize', scheduleFit);
+      if (studio) {
+        studios.delete(studio);
+        studio.root.remove();
+      }
+      host.style.removeProperty('--cst-host-h');
+      host.style.removeProperty('position');
+      host.style.removeProperty('display');
+      host.style.removeProperty('width');
+      host.style.removeProperty('height');
+      host.style.removeProperty('min-height');
+      host.style.removeProperty('flex');
+      host.style.removeProperty('overflow');
+      host.classList.remove('cst-studio-host');
+    };
   }
 
   function mountNowPlaying(host) {
@@ -1420,7 +1486,7 @@ function capstanTheme(LastWave, pluginId) {
     if (now - (state.lastRouteAt || 0) > 600) {
       state.lastRouteAt = now;
       const path = String(LastWave.nav?.getPath?.() || '/home').replace(/^\/+|\/+$/g, '') || 'home';
-      const route = path === 'now-playing' ? 'now-playing' : path.split('/')[0];
+      const route = path === 'now-playing' ? 'now-playing' : path === 'app/studio' ? 'studio' : path.split('/')[0];
       if (doc.documentElement.getAttribute('data-cst-route') !== route) {
         doc.documentElement.setAttribute('data-cst-route', route);
       }
@@ -1441,12 +1507,16 @@ function capstanTheme(LastWave, pluginId) {
         pump.setAttribute('data-playing', String(playing));
         pump.innerHTML = playing ? I.pause : I.play;
       }
-      const cur = $('[data-t="cur"]', dockRoot);
-      if (cur && !state.draggingSeek) cur.textContent = fmt(pos);
-      const total = $('[data-t="dur"]', dockRoot);
-      if (total) total.textContent = fmt(dur);
+      syncStudioProgress({ root: dockRoot }, pos, dur);
       const rpmEl = $('[data-rpm]', dockRoot);
       if (rpmEl) rpmEl.textContent = playing ? '33⅓' : '0.0';
+    }
+
+    if (now - lastIndicatorTick > 500) {
+      lastIndicatorTick = now;
+      if (dockRoot) paintTransportState(dockRoot);
+      syncLikeStates();
+      syncPerformanceAttribute();
     }
   }
 
@@ -1483,6 +1553,8 @@ function capstanTheme(LastWave, pluginId) {
     const pos = Number(payload.positionSec) || 0;
     const dur = Number(payload.durationSec) || duration();
     studios.forEach((s) => syncStudioProgress(s, pos, dur));
+    const dock = $('[data-lw="player-bar"] .cst-dock');
+    if (dock) syncStudioProgress({ root: dock }, pos, dur);
   }
 
   function updateDockAll() {
@@ -1506,6 +1578,7 @@ function capstanTheme(LastWave, pluginId) {
     }
     const rpm = $('[data-rpm]', dock);
     if (rpm) rpm.textContent = playing ? '33⅓' : '0.0';
+    paintTransportState(dock);
     const like = $('[data-act="like"]', dock);
     if (like) like.setAttribute('data-on', String(isLiked(track)));
     const bars = waveformBars(track ? track.id || track.title : 'idle', 68);
@@ -1515,6 +1588,139 @@ function capstanTheme(LastWave, pluginId) {
     if (over) over.innerHTML = bars;
     paintKnob(dock, safe(() => LastWave.player.getVolume(), 0.8));
     if (api) syncStudioProgress(api, position(), duration());
+  }
+
+  /* --------------------------------------------------------------- settings -- */
+
+  function settingsRoot() {
+    return $('[data-lw="settings-page"]');
+  }
+
+  function clearPerfTab() {
+    const page = settingsRoot();
+    if (page) page.removeAttribute('data-cst-perf');
+    const tile = $('[data-cst-perf-tile]');
+    if (tile) {
+      tile.classList.remove('active');
+      tile.removeAttribute('aria-current');
+    }
+  }
+
+  function activatePerfTab(page, tile) {
+    page.setAttribute('data-cst-perf', 'on');
+    const nav = $('nav', page);
+    if (!nav) return;
+    $$('.settings-tile', nav).forEach((t) => {
+      const active = t === tile;
+      if (active) {
+        if (!t.classList.contains('active')) t.classList.add('active');
+        if (t.getAttribute('aria-current') !== 'page') t.setAttribute('aria-current', 'page');
+      } else {
+        if (t.classList.contains('active')) t.classList.remove('active');
+        if (t.hasAttribute('aria-current')) t.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  function syncPerformanceAttribute() {
+    const input = $('[id="settings-group-general.performance"] input[type="checkbox"]');
+    if (!input) {
+      doc.documentElement.removeAttribute('data-performance');
+      return;
+    }
+    doc.documentElement.setAttribute('data-performance', String(Boolean(input.checked)));
+  }
+
+  function ensurePerfTile() {
+    const page = settingsRoot();
+    if (!page) return;
+    const nav = $('nav', page);
+    if (!nav) return;
+    if ($('[data-cst-perf-tile]', nav)) return;
+    const general = nav.querySelector('.settings-tile');
+    if (!general) return;
+
+    const tile = el('button', 'settings-tile');
+    tile.type = 'button';
+    tile.setAttribute('data-cst-perf-tile', '');
+    const bar = el('span', 'settings-tile-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    tile.appendChild(bar);
+    const iconSource =
+      page.querySelector('[id="settings-group-general.performance"] .lw-glyph') ||
+      general.querySelector('.lw-glyph');
+    if (iconSource) tile.appendChild(iconSource.cloneNode(true));
+    tile.appendChild(el('span', 'truncate', 'Performance'));
+
+    tile.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const p = settingsRoot();
+      if (!p) return;
+      const generalTile = nav.querySelector('.settings-tile');
+      const onGeneral = generalTile && generalTile.getAttribute('aria-current') === 'page';
+      if (!onGeneral && generalTile) generalTile.click();
+      let tries = 0;
+      const apply = () => {
+        if (disposed) return;
+        const groups = $$('.lw-settings-group', p);
+        const generalOnly = groups.length > 0 && groups.every((g) => g.id.indexOf('settings-group-general.') === 0);
+        if (!generalOnly && tries < 20) {
+          tries += 1;
+          requestAnimationFrame(apply);
+          return;
+        }
+        activatePerfTab(p, tile);
+        syncPerformanceAttribute();
+      };
+      requestAnimationFrame(apply);
+    });
+
+    if (general.nextSibling) nav.insertBefore(tile, general.nextSibling);
+    else nav.appendChild(tile);
+
+    nav.addEventListener(
+      'click',
+      (event) => {
+        const hit = event.target.closest('.settings-tile');
+        if (!hit || hit.hasAttribute('data-cst-perf-tile')) return;
+        clearPerfTab();
+      },
+      true
+    );
+    page.addEventListener('change', syncPerformanceAttribute, true);
+  }
+
+  function syncSettingsSurface() {
+    if (disposed) return;
+    const page = settingsRoot();
+    if (!page) {
+      doc.documentElement.removeAttribute('data-performance');
+      return;
+    }
+    ensurePerfTile();
+    const tile = $('[data-cst-perf-tile]', page);
+    if (page.getAttribute('data-cst-perf') === 'on' && tile) {
+      const groups = $$('.lw-settings-group', page);
+      const generalOnly = groups.length > 0 && groups.every((g) => g.id.indexOf('settings-group-general.') === 0);
+      if (!generalOnly) clearPerfTab();
+      else activatePerfTab(page, tile);
+    }
+    syncPerformanceAttribute();
+  }
+
+  function watchSettings() {
+    const stage = $('[data-lw="main-stage"]') || doc.body;
+    let scheduled = 0;
+    settingsObserver = new MutationObserver(() => {
+      if (disposed || scheduled) return;
+      scheduled = requestAnimationFrame(() => {
+        scheduled = 0;
+        syncSettingsSurface();
+      });
+    });
+    settingsObserver.observe(stage, { childList: true, subtree: true });
+    syncSettingsSurface();
   }
 
   /* ------------------------------------------------------------------- boot -- */
@@ -1542,18 +1748,47 @@ function capstanTheme(LastWave, pluginId) {
     cleanups.push(LastWave.events.on('trackChange', onTrackChange));
     cleanups.push(LastWave.events.on('playState', onPlayState));
     cleanups.push(LastWave.events.on('queueUpdate', onQueueUpdate));
+    cleanups.push(LastWave.events.on('progress', onProgress));
 
     cleanups.push(
-      LastWave.ui.registerNowPlayingView({
-        id: `${NS}-now-playing`,
-        mount: mountNowPlaying,
-      })
+      LastWave.ui.registerNowPlayingView(
+        {
+          id: `${NS}-now-playing`,
+          mount: mountNowPlaying,
+        },
+        pluginId
+      )
     );
     cleanups.push(
-      LastWave.ui.registerPlayerBar({
-        id: `${NS}-player-bar`,
-        mount: mountPlayerBar,
-      })
+      LastWave.ui.registerPlayerBar(
+        {
+          id: `${NS}-player-bar`,
+          mount: mountPlayerBar,
+        },
+        pluginId
+      )
+    );
+    cleanups.push(
+      LastWave.ui.registerCustomApp(
+        {
+          id: `${NS}-studio-page`,
+          route: STUDIO_ROUTE,
+          title: 'Studio',
+          mount: mountStudio,
+        },
+        pluginId
+      )
+    );
+    cleanups.push(
+      LastWave.ui.registerSidebarItem(
+        {
+          id: `${NS}-studio-nav`,
+          label: 'Studio',
+          route: STUDIO_ROUTE,
+          icon: 'album',
+        },
+        pluginId
+      )
     );
 
     /* Title bar injection survives route renders */
@@ -1577,18 +1812,18 @@ function capstanTheme(LastWave, pluginId) {
     const shell = $('[data-lw="app-shell"]') || doc.body;
     barObserver.observe(shell, { childList: true, subtree: true });
 
-    watchHome();
+    watchSettings();
     loadLyricsFor(currentTrack());
     rafId = requestAnimationFrame(tick);
 
     cleanups.push(() => {
-      if (homeObserver) homeObserver.disconnect();
+      if (settingsObserver) settingsObserver.disconnect();
       if (barObserver) barObserver.disconnect();
       cancelAnimationFrame(rafId);
-      teardownHome();
       $$('[data-cst-brand], [data-cst-telemetry]').forEach((node) => node.remove());
       doc.documentElement.removeAttribute('data-cst-chamber');
       doc.documentElement.removeAttribute('data-cst-route');
+      doc.documentElement.removeAttribute('data-cst-side');
       studios.forEach((s) => s.root.remove());
       studios.clear();
     });
