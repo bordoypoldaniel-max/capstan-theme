@@ -1,3 +1,7 @@
+/* ============================================================================
+   Capstan theme script — Studio, Now Playing, dock, queue, lyrics, gestures
+   v5.0.0 · 2026-12-10 · runs inside LastWave's plugin host
+   ========================================================================== */
 function capstanTheme(LastWave, pluginId) {
   'use strict';
 
@@ -70,6 +74,19 @@ function capstanTheme(LastWave, pluginId) {
   function trackAccent(track) {
     const raw = track && track.accentColor;
     return raw && /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : '#f97316';
+  }
+
+  function inkOn(hex) {
+    const match = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(hex || ''));
+    if (!match) return '#ffffff';
+    let raw = match[1];
+    if (raw.length === 3) raw = raw.split('').map((c) => c + c).join('');
+    const channel = (i) => {
+      const v = parseInt(raw.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const lum = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+    return lum > 0.55 ? '#0b1316' : '#ffffff';
   }
 
   function queue() {
@@ -170,11 +187,23 @@ function capstanTheme(LastWave, pluginId) {
     return `
       <div class="cst-platter" data-platter>
         <div class="cst-glow"></div>
+        <svg class="cst-progress" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="cst-progress-track" cx="50" cy="50" r="48.6"/>
+          <circle class="cst-progress-arc" data-progress-arc cx="50" cy="50" r="48.6"/>
+          <g class="cst-progress-head" data-progress-head><circle cx="98.6" cy="50" r="1.15"/></g>
+        </svg>
         <div class="cst-plinth"></div>
-        <div class="cst-vinyl" data-vinyl title="Drag to scratch · click to play">
+        <div class="cst-vinyl" data-vinyl role="button" tabindex="0" aria-label="Play or pause" title="Drag to scratch · click to play">
           <div class="cst-grooves"></div>
           <div class="cst-sheen"></div>
-          <div class="cst-label"><img alt="" data-label-img><span class="cst-label-fallback" data-label-fallback>${I.vinyl}</span></div>
+          <div class="cst-label">
+            <img alt="" data-label-img>
+            <span class="cst-label-fallback" data-label-fallback>${I.vinyl}</span>
+            <svg class="cst-label-type" viewBox="0 0 100 100" aria-hidden="true">
+              <defs><path id="cst-label-arc-${uid}" d="M18 50a32 32 0 0 1 64 0"/></defs>
+              <text><textPath href="#cst-label-arc-${uid}" startOffset="50%" text-anchor="middle" data-label-type>CAPSTAN · SIDE ${state.side} · 33⅓</textPath></text>
+            </svg>
+          </div>
           <div class="cst-spindle"></div>
         </div>
         <svg class="cst-tonearm" viewBox="0 0 430 430" aria-hidden="true">
@@ -229,9 +258,11 @@ function capstanTheme(LastWave, pluginId) {
                <p class="cst-np-sub" data-np-sub>Capstan is idling</p>
              </div>
            </div>`
-        : `<div class="cst-tabs" role="tablist" aria-label="Queue filter">
-             <button type="button" class="cst-tab" data-tab="all" data-on="true">All Songs <span class="cst-count"></span></button>
-             <button type="button" class="cst-tab" data-tab="liked">Top Picks <span class="cst-count"></span></button>
+        : `<div class="cst-tabs">
+             <div class="cst-tabgroup" role="tablist" aria-label="Queue filter">
+               <button type="button" class="cst-tab" data-tab="all" data-on="true" role="tab" aria-selected="true">All Songs <span class="cst-count"></span></button>
+               <button type="button" class="cst-tab" data-tab="liked" role="tab" aria-selected="false">Top Picks <span class="cst-count"></span></button>
+             </div>
              <button type="button" class="cst-tab" data-act="random">Random Spin</button>
            </div>
            <div class="cst-vault">
@@ -243,9 +274,31 @@ function capstanTheme(LastWave, pluginId) {
              <span class="cst-chip" data-vault-chip>Queue 00</span>
            </div>`;
 
+    const mobileBar = `
+      <div class="cst-mobile">
+        <div class="cst-mobile-sleeve">
+          <img alt="" data-mobile-art>
+          <span class="cst-mobile-sleeve-ring"></span>
+        </div>
+        <div class="cst-mobile-copy">
+          <div class="cst-mobile-kicker"><span class="cst-dot"></span><span data-mobile-kicker>Now spinning</span><span data-mobile-index></span></div>
+          <h2 class="cst-mobile-title" data-mobile-title>Nothing on the platter</h2>
+          <p class="cst-mobile-sub" data-mobile-sub>Capstan is idling</p>
+          <div class="cst-mobile-line"><i data-mobile-progress></i></div>
+          <div class="cst-mobile-times"><span data-mobile-cur>0:00</span><span data-mobile-dur>0:00</span></div>
+        </div>
+        <button type="button" class="cst-mobile-play" data-act="needle" aria-label="Play or pause">${I.play}</button>
+        <button type="button" class="cst-mobile-find" data-act="find">Find music</button>
+      </div>
+      <div class="cst-mobile-actions">
+        <button type="button" class="cst-mobile-btn" data-act="like" data-like data-liked="false" aria-label="Like track">${I.heart}<span data-mobile-like>Like</span></button>
+        <button type="button" class="cst-mobile-btn" data-act="side" title="Flip side" aria-label="Flip side">${I.flip}<span>Side ${state.side}</span></button>
+        <button type="button" class="cst-mobile-btn" data-act="queue" title="Queue" aria-label="Open queue">${I.queue}<span>Queue</span></button>
+      </div>`;
+
     root.innerHTML = `
       <section class="cst-deck" aria-label="${mode === 'np' ? 'Now playing lyrics' : 'Listening vault'}">
-        <div class="cst-deck-top">${head}</div>
+        <div class="cst-deck-top">${mobileBar}${head}</div>
         <div class="cst-lyrics">
           <div class="cst-lyrics-head">
             <span class="cst-dot"></span>
@@ -259,6 +312,7 @@ function capstanTheme(LastWave, pluginId) {
           <div class="cst-lyrics-body" data-lyrics-body></div>
         </div>
         <div class="cst-side-mark" data-side-mark>${state.side} side</div>
+        <div class="cst-mobile-queue" data-mobile-queue aria-label="Queue"></div>
       </section>
 
       <section class="cst-chamber" aria-label="Song vortex">
@@ -310,6 +364,8 @@ function capstanTheme(LastWave, pluginId) {
         </div>
       </section>
 
+      <svg class="cst-seam" viewBox="0 0 30 100" preserveAspectRatio="none" aria-hidden="true"><line x1="30" y1="0" x2="0" y2="100"/></svg>
+
       <div class="cst-platter-dock">${buildPlatter(uid)}</div>`;
 
     const api = {
@@ -350,6 +406,18 @@ function capstanTheme(LastWave, pluginId) {
         else if (action === 'needle') dropNeedle(studio);
         else if (action === 'next-cover') stepPreview(studio, 1);
         else if (action === 'like') toggleLike(studio);
+        event.preventDefault();
+        return;
+      }
+
+      const mobileIndex = event.target.closest('[data-mobile-index]');
+      if (mobileIndex) {
+        const index = Number(mobileIndex.getAttribute('data-mobile-index'));
+        if (Number.isFinite(index) && index >= 0) {
+          state.preview = index;
+          LastWave.player.playAt(index);
+          studio.updateAll();
+        }
         event.preventDefault();
         return;
       }
@@ -395,21 +463,13 @@ function capstanTheme(LastWave, pluginId) {
         const index = Number(tick.getAttribute('data-queue-index'));
         if (Number.isFinite(index) && index >= 0) {
           state.preview = index;
+          LastWave.player.playAt(index);
           studio.updateAll();
         }
         event.preventDefault();
       }
     });
 
-    root.addEventListener('dblclick', (event) => {
-      const tick = event.target.closest('.cst-tick');
-      if (!tick) return;
-      const index = Number(tick.getAttribute('data-queue-index'));
-      if (Number.isFinite(index) && index >= 0) {
-        state.preview = index;
-        LastWave.player.playAt(index);
-      }
-    });
 
     const vinyl = $('[data-vinyl]', root);
     if (vinyl) {
@@ -461,6 +521,16 @@ function capstanTheme(LastWave, pluginId) {
       };
       vinyl.addEventListener('pointerup', end);
       vinyl.addEventListener('pointercancel', end);
+      vinyl.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!currentTrack()) {
+          LastWave.nav.navigate('/search');
+          return;
+        }
+        if (isPlaying()) LastWave.player.pause();
+        else LastWave.player.play();
+      });
     }
 
     const vortex = $('[data-vortex]', root);
@@ -512,6 +582,17 @@ function capstanTheme(LastWave, pluginId) {
 
       vortex.addEventListener('keydown', (event) => {
         if (root.getAttribute('data-empty') === 'true') return;
+        const focusedCard = event.target.closest('.cst-card');
+        if (focusedCard && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          const index = Number(focusedCard.getAttribute('data-queue-index'));
+          if (Number.isFinite(index) && index >= 0) {
+            state.preview = index;
+            LastWave.player.playAt(index);
+            studio.updateAll();
+          }
+          return;
+        }
         if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
           event.preventDefault();
           stepPreview(studio, 1);
@@ -538,6 +619,24 @@ function capstanTheme(LastWave, pluginId) {
           event.preventDefault();
           dropNeedle(studio);
         }
+      });
+    }
+
+    const tablist = $('.cst-tabgroup', root);
+    if (tablist) {
+      tablist.addEventListener('keydown', (event) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        const tabs = $$('[role="tab"]', tablist);
+        if (!tabs.length) return;
+        event.preventDefault();
+        const now = tabs.indexOf(document.activeElement);
+        let next = now < 0 ? 0 : now;
+        if (event.key === 'ArrowRight') next = (next + 1) % tabs.length;
+        if (event.key === 'ArrowLeft') next = (next - 1 + tabs.length) % tabs.length;
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = tabs.length - 1;
+        tabs[next].focus();
+        tabs[next].click();
       });
     }
   }
@@ -625,6 +724,9 @@ function capstanTheme(LastWave, pluginId) {
       $$('[data-act="side"] span', s.root).forEach((node) => {
         node.textContent = label;
       });
+      $$('[data-label-type]', s.root).forEach((node) => {
+        node.textContent = `CAPSTAN · SIDE ${state.side} · 33⅓`;
+      });
       const overline = $('[data-np-overline]', s.root);
       if (overline) overline.textContent = `Now pressing · ${label}`;
     });
@@ -660,19 +762,28 @@ function capstanTheme(LastWave, pluginId) {
     const liked = shown ? isLiked(shown) : false;
     $$('[data-like]', root).forEach((btn) => {
       btn.setAttribute('data-liked', String(liked));
+      btn.setAttribute('aria-pressed', String(liked));
       btn.setAttribute('title', liked ? 'Remove from Top Picks' : 'Like track');
       btn.setAttribute('aria-label', liked ? 'Remove from Top Picks' : 'Like track');
     });
+    const label = $('[data-mobile-like]', root);
+    if (label) label.textContent = liked ? 'Liked' : 'Like';
     return liked;
+  }
+
+  function paintDockLike(root) {
+    const like = $('[data-act="like"]', root);
+    if (!like) return;
+    const liked = isLiked(currentTrack());
+    like.setAttribute('data-on', String(liked));
+    like.setAttribute('aria-pressed', String(liked));
+    like.setAttribute('aria-label', liked ? 'Remove from Top Picks' : 'Like track');
   }
 
   function syncLikeStates() {
     studios.forEach((studio) => applyLikeState(studio.root));
     const dock = $('[data-lw="player-bar"] .cst-dock');
-    if (dock) {
-      const like = $('[data-act="like"]', dock);
-      if (like) like.setAttribute('data-on', String(isLiked(currentTrack())));
-    }
+    if (dock) paintDockLike(dock);
   }
 
   function toggleLike(studio) {
@@ -683,10 +794,7 @@ function capstanTheme(LastWave, pluginId) {
     setTimeout(() => {
       studios.forEach((s) => applyLikeState(s.root));
       const dock = $('[data-lw="player-bar"] .cst-dock');
-      if (dock) {
-        const like = $('[data-act="like"]', dock);
-        if (like) like.setAttribute('data-on', String(isLiked(currentTrack())));
-      }
+      if (dock) paintDockLike(dock);
     }, 180);
   }
 
@@ -702,7 +810,14 @@ function capstanTheme(LastWave, pluginId) {
     if (disposed) return;
     const root = studio.root;
     const q = queue();
-    const track = currentTrack();
+    /* A cleared queue must not leave the previous record painted on the deck. */
+    const wasEmpty = root.getAttribute('data-empty') === 'true';
+    const track = q.length ? currentTrack() : null;
+    if (!q.length && !wasEmpty) updateDockAll();
+    if (!q.length && (state.lyrics.trackId || state.lyrics.status !== 'idle')) {
+      state.lyrics = { trackId: null, status: 'idle', synced: false, lines: [], idx: -1 };
+      renderLyrics();
+    }
     const view = filteredQueue();
     if (state.filter !== 'all' && !view.some((entry) => entry.index === currentIndex())) {
       if (state.preview == null || !view.some((entry) => entry.index === state.preview)) {
@@ -716,15 +831,16 @@ function capstanTheme(LastWave, pluginId) {
     const accent = trackAccent(track || shown);
 
     root.style.setProperty('--cst-accent', accent);
+    root.style.setProperty('--cst-label-ink', inkOn(accent));
     root.setAttribute('data-playing', String(playing));
     root.setAttribute('data-empty', String(!q.length));
     root.setAttribute('data-view-empty', String(Boolean(q.length) && !view.length));
     root.setAttribute('data-side', state.side);
     root.setAttribute('data-chamber', state.chamber);
-    root.setAttribute('data-needle', String(Boolean(track)));
 
     $$('.cst-tab', root).forEach((tab) => {
       tab.setAttribute('data-on', String(tab.getAttribute('data-tab') === state.filter));
+      tab.setAttribute('aria-selected', String(tab.getAttribute('data-tab') === state.filter));
     });
     const allCount = $('[data-tab="all"] .cst-count', root);
     if (allCount) allCount.textContent = `(${String(q.length).padStart(2, '0')})`;
@@ -781,7 +897,6 @@ function capstanTheme(LastWave, pluginId) {
     const titleEl = $('[data-title]', root);
     const metaEl = $('[data-meta]', root);
     const linerEl = $('[data-liner]', root);
-    const likeBtn = $('[data-like]', root);
     const qIndex = shown ? q.findIndex((x) => trackId(x) === trackId(shown)) : -1;
 
     if (shown) {
@@ -806,34 +921,55 @@ function capstanTheme(LastWave, pluginId) {
             ? `${shown.album} by ${shown.artist}. Pressed at 33⅓ — ${fmt(shown.durationSec)} of copper-warm signal.`
             : '';
       }
-      if (likeBtn) {
-        const liked = isLiked(shown);
-        likeBtn.setAttribute('data-liked', String(liked));
-        likeBtn.setAttribute('title', liked ? 'Remove from top picks' : 'Like track');
-      }
     } else {
       if (kicker) kicker.textContent = 'On the platter';
       if (idxLabel) idxLabel.textContent = '00 / 00';
       if (titleEl) titleEl.textContent = 'Nothing on the platter';
       if (metaEl) metaEl.textContent = 'Capstan is idling — load a record to begin';
       if (linerEl) linerEl.textContent = 'Your queue becomes the spiral; your queue also becomes the sleeve.';
-      if (likeBtn) likeBtn.setAttribute('data-liked', 'false');
     }
 
     const liveActions = root.querySelector('.cst-actions-live');
     if (liveActions) liveActions.style.display = shown ? 'flex' : 'none';
-    const needleBtn = root.querySelector('[data-act="needle"]');
-    if (needleBtn) {
-      const isCurrent = Boolean(track) && shown && trackId(shown) === trackId(track);
-      const label = needleBtn.querySelector('span');
-      if (label) label.textContent = isCurrent && playing ? 'Lift needle' : 'Drop needle';
-      const icon = isCurrent && playing ? I.pause : I.play;
-      const first = needleBtn.firstElementChild;
-      if (first && first.tagName.toLowerCase() === 'svg') first.outerHTML = icon;
-    }
+    paintNeedleButtons(root, track, shown, playing);
     const emptyActions = root.querySelector('.cst-actions-empty');
     if (emptyActions) emptyActions.style.display = shown ? 'none' : 'flex';
 
+    const mobileArt = $('[data-mobile-art]', root);
+    if (mobileArt) {
+      const mobileShown = shown;
+      if (mobileShown && mobileShown.artworkUrl) {
+        mobileArt.src = mobileShown.artworkUrl;
+        mobileArt.style.display = '';
+      } else {
+        mobileArt.removeAttribute('src');
+        mobileArt.style.display = 'none';
+      }
+    }
+    const mobileTitle = $('[data-mobile-title]', root);
+    if (mobileTitle) mobileTitle.textContent = shown ? shown.title : 'Nothing on the platter';
+    const mobileSub = $('[data-mobile-sub]', root);
+    if (mobileSub) {
+      mobileSub.textContent = shown
+        ? [shown.artist, shown.album || 'Single', `Side ${state.side}`].filter(Boolean).join(' · ')
+        : 'Capstan is idling';
+    }
+    const mobileKicker = $('[data-mobile-kicker]', root);
+    if (mobileKicker) {
+      mobileKicker.textContent = shown
+        ? qIndex === currentIndex()
+          ? 'Now spinning'
+          : 'Crate preview'
+        : 'No record loaded';
+    }
+    const mobileIndex = $('[data-mobile-index]', root);
+    if (mobileIndex) {
+      mobileIndex.textContent = shown
+        ? `${String(qIndex + 1).padStart(2, '0')} / ${String(q.length).padStart(2, '0')}`
+        : '';
+    }
+
+    applyLikeState(root);
     renderVortex(studio);
     renderRuler(studio);
     syncProgressVisual();
@@ -843,6 +979,18 @@ function capstanTheme(LastWave, pluginId) {
     studios.forEach((s) => updateStudio(s));
   }
 
+  function paintNeedleButtons(root, track, shown, playing) {
+    const isCurrent = Boolean(track) && shown && trackId(shown) === trackId(track);
+    $$('[data-act="needle"]', root).forEach((needleBtn) => {
+      const label = needleBtn.querySelector('span');
+      if (label) label.textContent = isCurrent && playing ? 'Lift needle' : 'Drop needle';
+      const icon = isCurrent && playing ? I.pause : I.play;
+      const first = needleBtn.firstElementChild;
+      if (first && first.tagName.toLowerCase() === 'svg') first.outerHTML = icon;
+      needleBtn.setAttribute('aria-label', isCurrent && playing ? 'Pause' : 'Play');
+    });
+  }
+
   function renderVortex(studio) {
     const root = studio.root;
     const stage = $('[data-vortex-stage]', root);
@@ -850,6 +998,7 @@ function capstanTheme(LastWave, pluginId) {
     const list = filteredQueue();
     if (!list.length) {
       stage.innerHTML = '';
+      renderMobileQueue(studio);
       return;
     }
 
@@ -865,18 +1014,28 @@ function capstanTheme(LastWave, pluginId) {
       items.push({ track: list[pos].track, index: list[pos].index, offset, active: offset === 0 });
     }
 
+    /* Keep the fan inside the chamber at every width instead of relying on fixed px offsets. */
+    const stageW = stage.clientWidth || root.clientWidth || 900;
+    const stageH = stage.clientHeight || 600;
+    const baseX = Math.min(152, stageW * 0.178);
+    const stepX = Math.min(94, stageW * 0.106);
+    const baseY = Math.min(50, stageH * 0.065);
+    const stepY = Math.min(70, stageH * 0.085);
+    const hadFocus = stage.contains(document.activeElement);
+
     stage.innerHTML = items
       .map(({ track, index, offset, active }) => {
         const abs = Math.abs(offset);
-        const x = 148 - abs * 94;
-        const y = -44 + abs * 72;
+        const x = baseX - abs * stepX;
+        const y = -baseY + abs * stepY;
         const z = -abs * 150;
         const ry = abs * 9;
         const rz = -2 + abs * 1.1;
         const scale = 1.2 - abs * 0.13;
         const dim = Math.max(0.4, 1 - abs * 0.15);
         const art = track.artworkUrl || '';
-        return `<article class="cst-card" data-active="${active}" data-queue-index="${index}"
+        return `<article class="cst-card" data-active="${active}" data-queue-index="${index}" tabindex="0" role="button"
+            aria-label="Play ${escapeAttr(track.title)} by ${escapeAttr(track.artist || 'unknown artist')}"
             style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--z:${z}px;--ry:${ry.toFixed(1)}deg;--rz:${rz.toFixed(
           1
         )}deg;--s:${scale.toFixed(3)};--dim:${dim.toFixed(2)};z-index:${40 - abs * 5}"
@@ -895,6 +1054,43 @@ function capstanTheme(LastWave, pluginId) {
           </article>`;
       })
       .join('');
+    if (hadFocus) {
+      const next = $('.cst-card[data-active="true"]', stage);
+      if (next) next.focus({ preventScroll: true });
+    }
+    renderMobileQueue(studio);
+  }
+
+  function renderMobileQueue(studio) {
+    const host = $('[data-mobile-queue]', studio.root);
+    if (!host) return;
+    const list = filteredQueue();
+    if (!list.length) {
+      host.innerHTML = '';
+      host.setAttribute('data-empty', 'true');
+      return;
+    }
+    const activeAbs = state.preview == null ? currentIndex() : state.preview;
+    const hadFocus = host.contains(document.activeElement);
+    host.setAttribute('data-empty', 'false');
+    host.innerHTML = list
+      .map(
+        ({ track, index }) => `<button type="button" class="cst-mq" data-mobile-index="${index}" data-on="${
+          index === activeAbs
+        }" aria-label="Play ${escapeAttr(track.title)}">
+            ${
+              track.artworkUrl
+                ? `<img src="${escapeAttr(track.artworkUrl)}" alt="" loading="lazy">`
+                : '<span class="cst-mq-fallback"></span>'
+            }
+            <span class="cst-mq-index">${String(index + 1).padStart(2, '0')}</span>
+          </button>`
+      )
+      .join('');
+    if (hadFocus) {
+      const next = $('.cst-mq[data-on="true"]', host) || $('.cst-mq', host);
+      if (next) next.focus({ preventScroll: true });
+    }
   }
 
   function renderRuler(studio) {
@@ -918,9 +1114,13 @@ function capstanTheme(LastWave, pluginId) {
       const near = Math.abs(start + i - activePos) === 1;
       html += `<span class="cst-tick" data-on="${start + i === activePos}" data-near="${near}" data-queue-index="${
         entry.index
-      }" style="--h:${height}px" title="${escapeAttr(entry.track.title)}"></span>`;
+      }" style="--h:${height}px" title="Play ${escapeAttr(entry.track.title)}"></span>`;
     }
     ruler.innerHTML = html;
+    ruler.setAttribute('aria-valuemin', '1');
+    ruler.setAttribute('aria-valuemax', String(list.length));
+    ruler.setAttribute('aria-valuenow', String(clamp(activePos + 1, 1, list.length)));
+    ruler.setAttribute('aria-valuetext', `Song ${activePos + 1} of ${list.length}: ${list[clamp(activePos, 0, list.length - 1)].track.title}`);
   }
 
   function escapeHtml(value) {
@@ -944,13 +1144,26 @@ function capstanTheme(LastWave, pluginId) {
   function syncStudioProgress(studio, pos, dur) {
     const root = studio.root;
     const bar = $('.cst-wave', root);
-    if (!bar) return;
     const ratio = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
-    if (!state.draggingSeek) bar.style.setProperty('--p', `${(ratio * 100).toFixed(2)}%`);
+    if (bar) {
+      if (!state.draggingSeek) bar.style.setProperty('--p', `${(ratio * 100).toFixed(2)}%`);
+      bar.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+      bar.setAttribute('aria-valuetext', `${fmt(pos)} of ${fmt(dur)}`);
+    }
     const cur = $('[data-t="cur"]', root);
     if (cur) cur.textContent = fmt(state.draggingSeek ? state.dragRatio * dur : pos);
     const total = $('[data-t="dur"]', root);
     if (total) total.textContent = fmt(dur);
+    const arc = $('[data-progress-arc]', root);
+    if (arc) arc.style.strokeDashoffset = String((305.36 * (1 - ratio)).toFixed(2));
+    const head = $('[data-progress-head]', root);
+    if (head) head.setAttribute('transform', `rotate(${(ratio * 360).toFixed(2)} 50 50)`);
+    const mobileBar = $('[data-mobile-progress]', root);
+    if (mobileBar) mobileBar.style.width = `${(ratio * 100).toFixed(2)}%`;
+    const mobileCur = $('[data-mobile-cur]', root);
+    if (mobileCur) mobileCur.textContent = fmt(state.draggingSeek ? state.dragRatio * dur : pos);
+    const mobileDur = $('[data-mobile-dur]', root);
+    if (mobileDur) mobileDur.textContent = fmt(dur);
   }
 
   function syncProgressVisual() {
@@ -1027,24 +1240,35 @@ function capstanTheme(LastWave, pluginId) {
     studios.forEach((studio) => {
       const body = $('[data-lyrics-body]', studio.root);
       if (!body) return;
+      if (!data.trackId) {
+        body.classList.add('is-empty');
+        body.innerHTML = `<div class="cst-lyrics-empty">${I.lyrics}<span>No record on the platter</span><small>Load a record from your library and the words will line up here, one bar at a time.</small></div>`;
+        return;
+      }
       if (data.status === 'loading') {
+        body.classList.add('is-empty');
         body.innerHTML = `<div class="cst-lyrics-empty">${I.lyrics}<span>Reading the sleeve notes…</span></div>`;
         return;
       }
       if (data.status === 'empty' || data.status === 'instrumental') {
-        const copy =
-          data.status === 'instrumental'
-            ? 'An instrumental pressing. Let the groove speak.'
-            : 'Lyrics are not pressed into this record yet.';
-        body.innerHTML = `<div class="cst-lyrics-empty">${I.lyrics}<span>${copy}</span><small>Capstan keeps the platter turning while the words arrive.</small></div>`;
+        const instrumental = data.status === 'instrumental';
+        const copy = instrumental
+          ? 'An instrumental pressing. Let the groove speak.'
+          : 'Lyrics are not pressed into this record yet.';
+        const note = instrumental
+          ? 'No vocal channel on this side — just the room, the tape and the band.'
+          : 'Capstan keeps the platter turning; the words may arrive on a later pass.';
+        body.classList.add('is-empty');
+        body.innerHTML = `<div class="cst-lyrics-empty">${I.lyrics}<span>${copy}</span><small>${note}</small></div>`;
         return;
       }
+      body.classList.remove('is-empty');
       body.innerHTML = data.lines
         .map(
           (line, index) =>
             `<button type="button" class="cst-lyric" data-i="${index}" data-ms="${line.startMs}" data-state="upcoming">` +
             `<span>${escapeHtml(line.text)}</span>` +
-            (data.synced ? '' : '') +
+            (data.synced ? `<span class="cst-lyric-time">${fmt(line.startMs / 1000)}</span>` : '') +
             `</button>`
         )
         .join('');
@@ -1074,7 +1298,7 @@ function capstanTheme(LastWave, pluginId) {
       rows.forEach((row, i) => {
         row.setAttribute('data-state', i === index ? 'active' : i < index ? 'past' : 'upcoming');
       });
-      if (index >= 0 && rows[index] && isPlaying()) {
+      if (index >= 0 && rows[index]) {
         const row = rows[index];
         const top = row.offsetTop - body.clientHeight / 2 + row.offsetHeight / 2;
         const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -1115,7 +1339,9 @@ function capstanTheme(LastWave, pluginId) {
         <button type="button" class="cst-icon-btn" data-act="shuffle" title="Shuffle">${I.shuffle}</button>
         <button type="button" class="cst-icon-btn" data-act="repeat" title="Repeat">${I.repeat}</button>
         <button type="button" class="cst-dock-stop" data-act="stop" title="Stop"><i></i></button>
+        <button type="button" class="cst-nav-btn cst-dock-skip" data-act="prev" title="Previous">${I.prev}</button>
         <button type="button" class="cst-dock-play" data-act="play" title="Play / pause">${I.play}</button>
+        <button type="button" class="cst-nav-btn cst-dock-skip" data-act="next" title="Next">${I.next}</button>
         <span class="cst-time" data-t="cur">0:00</span>
         <div class="cst-wave" data-wave role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="cst-wave-bars" data-wave-bars>${waveformBars('idle', 68)}</div>
@@ -1307,6 +1533,7 @@ function capstanTheme(LastWave, pluginId) {
     const C = 134.5;
     if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - clamp(volume, 0, 1))));
     knob.setAttribute('aria-valuenow', String(Math.round(volume * 100)));
+    knob.setAttribute('aria-valuetext', `${Math.round(volume * 100)} percent volume`);
     knob.setAttribute('data-muted', String(volume <= 0.001));
   }
 
@@ -1331,10 +1558,17 @@ function capstanTheme(LastWave, pluginId) {
   function updateDock(dock) {
     if (disposed) return;
     const root = dock.root;
-    const track = currentTrack();
-    const playing = isPlaying();
+    const list = queue();
+    const track = list.length ? currentTrack() : null;
+    root.setAttribute('data-empty', String(!list.length));
+    const playing = Boolean(track) && isPlaying();
     const pump = $('[data-act="play"]', root);
-    if (pump) pump.innerHTML = playing ? I.pause : I.play;
+    if (pump) {
+      pump.innerHTML = playing ? I.pause : I.play;
+      pump.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      pump.setAttribute('aria-pressed', String(playing));
+      pump.setAttribute('data-playing', String(playing));
+    }
     const title = $('[data-dock-title]', root);
     if (title) title.textContent = track ? track.title : 'Nothing on the platter';
     const sub = $('[data-dock-sub]', root);
@@ -1346,15 +1580,14 @@ function capstanTheme(LastWave, pluginId) {
     const rpm = $('[data-rpm]', root);
     if (rpm) rpm.textContent = playing ? '33⅓' : '0.0';
     paintTransportState(root);
-    const like = $('[data-act="like"]', root);
-    if (like) like.setAttribute('data-on', String(isLiked(track)));
+    paintDockLike(root);
     const bars = waveformBars(track ? track.id || track.title : 'idle', 68);
     const base = $('[data-wave-bars]', root);
     const over = $('[data-wave-play] .cst-wave-bars', root);
     if (base) base.innerHTML = bars;
     if (over) over.innerHTML = bars;
     paintKnob(root, safe(() => LastWave.player.getVolume(), 0.8));
-    syncStudioProgress({ root }, position(), duration());
+    syncStudioProgress({ root }, track ? position() : 0, track ? duration() : 0);
   }
 
   /* ---------------------------------------------------------------- mounting -- */
@@ -1394,6 +1627,18 @@ function capstanTheme(LastWave, pluginId) {
       host.style.setProperty('min-height', `${h}px`, 'important');
       host.style.setProperty('flex', '1 1 auto', 'important');
       host.style.setProperty('overflow', 'hidden', 'important');
+
+      if (studio) {
+        const body = $('[data-lyrics-body]', studio.root);
+        if (body && body.clientHeight) {
+          const pad = Math.max(48, Math.round(body.clientHeight * 0.46));
+          if (body.style.paddingTop !== `${pad}px`) {
+            body.style.paddingTop = `${pad}px`;
+            body.style.paddingBottom = `${pad}px`;
+            syncLyrics(position(), true);
+          }
+        }
+      }
     };
 
     const scheduleFit = () => {
@@ -1492,16 +1737,17 @@ function capstanTheme(LastWave, pluginId) {
       }
     }
 
-    const pos = position();
+    const hasQueue = queue().length > 0;
+    const pos = hasQueue ? position() : 0;
     state.lastPosition = pos;
-    const dur = duration();
+    const dur = hasQueue ? duration() : 0;
     studios.forEach((s) => syncStudioProgress(s, pos, dur));
     syncLyrics(pos);
     updateTelemetry();
 
     const dockRoot = $('[data-lw="player-bar"] .cst-dock');
     if (dockRoot) {
-      const playing = isPlaying();
+      const playing = hasQueue && isPlaying();
       const pump = $('[data-act="play"]', dockRoot);
       if (pump && (pump.getAttribute('data-playing') || '') !== String(playing)) {
         pump.setAttribute('data-playing', String(playing));
@@ -1535,8 +1781,11 @@ function capstanTheme(LastWave, pluginId) {
 
   function onPlayState() {
     const playing = isPlaying();
+    const track = currentTrack();
+    const shown = displayTrack();
     studios.forEach((s) => {
       s.root.setAttribute('data-playing', String(playing));
+      paintNeedleButtons(s.root, track, shown, playing);
     });
     updateTelemetry(playing);
     updateDockAll();
@@ -1545,6 +1794,7 @@ function capstanTheme(LastWave, pluginId) {
   function onQueueUpdate() {
     state.preview = null;
     studios.forEach((s) => updateStudio(s));
+    loadLyricsFor(currentTrack());
     updateDockAll();
   }
 
@@ -1559,35 +1809,7 @@ function capstanTheme(LastWave, pluginId) {
 
   function updateDockAll() {
     const dock = $('[data-lw="player-bar"] .cst-dock');
-    if (!dock) return;
-    const api = { root: dock };
-    const track = currentTrack();
-    const playing = isPlaying();
-    const pump = $('[data-act="play"]', dock);
-    if (pump) {
-      pump.setAttribute('data-playing', String(playing));
-      pump.innerHTML = playing ? I.pause : I.play;
-    }
-    const title = $('[data-dock-title]', dock);
-    if (title) title.textContent = track ? track.title : 'Nothing on the platter';
-    const sub = $('[data-dock-sub]', dock);
-    if (sub) {
-      sub.textContent = track
-        ? [track.artist, track.album, track.codec || '', track.bitDepth ? `${track.bitDepth}-bit` : ''].filter(Boolean).join(' · ')
-        : 'Capstan is idling';
-    }
-    const rpm = $('[data-rpm]', dock);
-    if (rpm) rpm.textContent = playing ? '33⅓' : '0.0';
-    paintTransportState(dock);
-    const like = $('[data-act="like"]', dock);
-    if (like) like.setAttribute('data-on', String(isLiked(track)));
-    const bars = waveformBars(track ? track.id || track.title : 'idle', 68);
-    const base = $('[data-wave-bars]', dock);
-    const over = $('[data-wave-play] .cst-wave-bars', dock);
-    if (base) base.innerHTML = bars;
-    if (over) over.innerHTML = bars;
-    paintKnob(dock, safe(() => LastWave.player.getVolume(), 0.8));
-    if (api) syncStudioProgress(api, position(), duration());
+    if (dock) updateDock({ root: dock });
   }
 
   /* --------------------------------------------------------------- settings -- */
